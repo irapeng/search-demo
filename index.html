@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>全球有礼搜索优化 · 交互 Demo</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1f2330;
+    --text: #e6e8ee;
+    --text-dim: #9aa3b2;
+    --border: #2a2f3c;
+    --accent: #e54b30;
+    --accent-soft: #f2765f;
+    --ok: #4ea971;
+    --warn: #e0a63a;
+    --err: #d65b55;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 800px at 20% -10%, #1a1f2d 0%, #0f1115 60%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(420px, 460px) 1fr;
+    gap: 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 36px 40px 80px;
+  }
+
+  /* ---------- 左侧手机区 ---------- */
+  .phone-wrap {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .phone {
+    width: 390px;
+    height: 844px;
+    background: #000;
+    border-radius: 52px;
+    padding: 12px;
+    box-shadow:
+      0 0 0 2px #2a2f3c,
+      0 30px 80px -20px rgba(0,0,0,0.7),
+      0 10px 30px -10px rgba(0,0,0,0.5);
+    position: relative;
+  }
+
+  .phone::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 32px;
+    background: #000;
+    border-radius: 20px;
+    z-index: 3;
+  }
+
+  .screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 42px;
+    overflow: hidden;
+    background: #e54b30;
+    position: relative;
+  }
+
+  .screen-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: top;
+    user-select: none;
+    -webkit-user-drag: none;
+    transition: opacity 320ms ease;
+  }
+
+  .screen-img.fade {
+    opacity: 0;
+  }
+
+  /* 搜索框点击热区：覆盖在 home 页搜索框位置 */
+  .hotspot {
+    position: absolute;
+    cursor: pointer;
+    border-radius: 12px;
+    transition: background 120ms ease, box-shadow 120ms ease;
+  }
+  .hotspot:hover {
+    background: rgba(255,255,255,0.12);
+    box-shadow: 0 0 0 2px rgba(229, 75, 48, 0.6);
+  }
+  /* 「显示可点区域」开关开启时，所有热区显示微弱轮廓 */
+  .screen.show-hotspots .hotspot {
+    background: rgba(229, 75, 48, 0.12);
+    outline: 1px dashed rgba(229, 75, 48, 0.7);
+  }
+  .screen.show-hotspots .hotspot:hover {
+    background: rgba(229, 75, 48, 0.32);
+  }
+  /* 点击水波纹 */
+  @keyframes hotspotRipple {
+    0%   { box-shadow: 0 0 0 0 rgba(229, 75, 48, 0.7); background: rgba(229, 75, 48, 0.35); }
+    100% { box-shadow: 0 0 0 14px rgba(229, 75, 48, 0); background: rgba(229, 75, 48, 0); }
+  }
+  .hotspot.ripple {
+    animation: hotspotRipple 420ms ease-out;
+  }
+
+  /* 叠加层（如"只出三井公园"那屏，用来盖掉多余卡片/改写文字） */
+  .overlay {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    font-family: -apple-system, "PingFang SC", "SF Pro SC", "SF Pro Display", "Helvetica Neue", sans-serif;
+    white-space: nowrap;
+    pointer-events: none;
+    box-sizing: border-box;
+  }
+
+  /* iOS 风格粘贴气泡 */
+  .paste-bubble {
+    position: absolute;
+    background: #3a3a3c;
+    color: #ffffff;
+    font-family: -apple-system, "PingFang SC", sans-serif;
+    font-size: 14px;
+    padding: 7px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    transform: translate(-50%, -100%);
+    transition: background 120ms ease, transform 180ms ease;
+    z-index: 20;
+    white-space: nowrap;
+  }
+  .paste-bubble::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 7px solid #3a3a3c;
+  }
+  .paste-bubble:hover {
+    background: #555557;
+  }
+  .paste-bubble.appear {
+    animation: pasteIn 180ms ease-out;
+  }
+  @keyframes pasteIn {
+    0%   { transform: translate(-50%, -80%) scale(0.9); opacity: 0; }
+    100% { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+  }
+
+  /* 自动 toast（成功加入队伍 / 已在队伍中 / 未找到队伍 等） */
+  .auto-toast {
+    position: absolute;
+    left: 50%;
+    top: 44%;
+    transform: translate(-50%, -50%);
+    min-width: 128px;
+    padding: 20px 22px 18px;
+    background: rgba(0, 0, 0, 0.78);
+    color: #ffffff;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    text-align: center;
+    line-height: 1.4;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    animation: autoToastIn 260ms ease-out;
+    pointer-events: none;
+    z-index: 25;
+    white-space: nowrap;
+  }
+  .auto-toast.fade-out {
+    animation: autoToastOut 340ms ease-in forwards;
+  }
+  .auto-toast-icon {
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin: 0 auto 10px;
+    border: 2.5px solid #ffffff;
+    border-radius: 50%;
+    position: relative;
+  }
+  .auto-toast-icon.check::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 6px;
+    width: 8px;
+    height: 16px;
+    border-right: 2.5px solid #ffffff;
+    border-bottom: 2.5px solid #ffffff;
+    transform: rotate(45deg);
+  }
+  .auto-toast-icon.info::after {
+    content: "i";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: 22px;
+    line-height: 1;
+    top: 1px;
+  }
+  @keyframes autoToastIn {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+    to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes autoToastOut {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+
+  /* 步骤指示 */
+  .step-indicator {
+    display: flex;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text-dim);
+    align-items: center;
+  }
+  .step-indicator .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #3a4052;
+    transition: background 180ms ease, transform 180ms ease;
+  }
+  .step-indicator .dot.active {
+    background: var(--accent);
+    transform: scale(1.2);
+  }
+  .step-indicator .dot.done {
+    background: var(--accent-soft);
+  }
+
+  /* 下方导航按钮 */
+  .phone-ctrl {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .phone-ctrl button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .phone-ctrl button:hover {
+    background: var(--panel-2);
+    border-color: #3a4052;
+  }
+  .phone-ctrl button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .phone-ctrl button.primary:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
+  }
+  .phone-ctrl button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  @keyframes pulseNext {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(229, 75, 48, 0.55); }
+    50%      { box-shadow: 0 0 0 8px rgba(229, 75, 48, 0); }
+  }
+  .phone-ctrl button.primary:not(:disabled).has-next {
+    animation: pulseNext 1.6s ease-out infinite;
+  }
+
+  /* ---------- 右侧控制面板 ---------- */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  header h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  header .sub {
+    color: var(--text-dim);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .tag {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-dim);
+    padding: 2px 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  .scenario-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .scenario {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    text-align: left;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .scenario:hover {
+    background: #252a39;
+    border-color: #3a4052;
+  }
+  .scenario.active {
+    border-color: var(--accent);
+    background: #2b2028;
+  }
+  .scenario .sc-title {
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .scenario .sc-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .scenario .sc-input {
+    font-family: ui-monospace, Menlo, monospace;
+    background: #0f1218;
+    color: #ffd8cc;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    align-self: center;
+    white-space: nowrap;
+  }
+  .scenario .sc-input.empty {
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  .input-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+  }
+  .input-row input {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 120ms ease;
+  }
+  .input-row input:focus {
+    border-color: var(--accent);
+  }
+  .input-row button {
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    color: #fff;
+    border-radius: 10px;
+    padding: 0 18px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .input-row button.ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-dim);
+    padding: 0 12px;
+  }
+  .input-row button.ghost:hover {
+    color: var(--text);
+    border-color: #3a4052;
+  }
+
+  .hint-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .hint-chips button {
+    font-size: 11px;
+    padding: 4px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  .hint-chips button:hover {
+    color: var(--text);
+    border-color: #3a4052;
+  }
+
+  .flow-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .flow-strip .step {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 180ms ease;
+  }
+  .flow-strip .step.active {
+    background: #2b2028;
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .flow-strip .step.done {
+    border-color: #3a4052;
+    color: var(--text);
+  }
+  .flow-strip .arrow {
+    color: var(--text-dim);
+    font-size: 10px;
+  }
+
+  .legend {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.8;
+  }
+  .legend kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel-2);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  .status-line {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    min-height: 16px;
+  }
+  .status-line.ok { color: var(--ok); }
+  .status-line.warn { color: var(--warn); }
+  .status-line.err { color: var(--err); }
+
+  /* 模拟搜索栏覆盖：当当前屏为 home/search_landing 时，显示高亮的搜索热区 */
+  .hotspot-label {
+    position: absolute;
+    pointer-events: none;
+    font-size: 10px;
+    color: rgba(255,255,255,0.75);
+    background: rgba(0,0,0,0.5);
+    padding: 2px 6px;
+    border-radius: 4px;
+    transform: translateY(-22px);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1100px) {
+    .layout {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .phone-wrap {
+      position: static;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- 左：手机 -->
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="screen" id="screen">
+        <img id="screenImg" class="screen-img" src="assets/00_home.png" alt="" />
+        <!-- 图像上的叠加层（如"只出三井公园"那屏的白底覆盖） -->
+        <div id="overlays"></div>
+        <!-- 热区：会根据当前屏幕动态开关 -->
+        <div id="hotspots"></div>
+      </div>
+    </div>
+
+    <div class="step-indicator" id="stepIndicator">
+      <span id="stepTitle">首页</span>
+      <span class="dot active"></span>
+    </div>
+
+    <div class="phone-ctrl">
+      <button id="btnPrev" title="返回上一步">◀ 返回</button>
+      <button id="btnNext" class="primary" title="前进 / 下一步">前进 ▶</button>
+      <button id="btnReset" title="回首页">重置</button>
+      <button id="btnToggleHS" title="在手机屏幕上高亮所有可点区域">显示可点区域</button>
+    </div>
+  </div>
+
+  <!-- 右：控制面板 -->
+  <div class="panel">
+    <header>
+      <h1>全球有礼 · 搜索优化方案 · 交互 Demo</h1>
+      <div class="sub">
+        左侧手机可以<em>直接点</em>：搜索框、历史搜索、热门榜单、弹层按钮都可交互，像真人用手机那样跳转。
+        下方「返回」回上一屏，「前进」走回刚刚的路径，「重置」回到新地区页。
+        右侧「预设场景」或「手动输入」是快捷演示用的，不点也不影响。
+      </div>
+    </header>
+
+    <!-- 当前场景的流程条 -->
+    <section class="card">
+      <h2>当前路径 <span class="tag" id="currentScenarioTag">新地区页</span></h2>
+      <div class="flow-strip" id="flowStrip"></div>
+      <div class="status-line" id="statusLine">在左侧手机屏幕上直接点，和真人一样用。</div>
+    </section>
+
+    <!-- 预设场景 -->
+    <section class="card">
+      <h2>快捷场景（想跳过"点"流程时用） <span class="tag">9 条</span></h2>
+      <div class="scenario-list" id="scenarios"></div>
+    </section>
+
+    <!-- 手动输入 -->
+    <section class="card">
+      <h2>手动输入搜索词 <span class="tag">模糊匹配</span></h2>
+      <div class="input-row">
+        <input id="searchInput" type="text" placeholder="例如：cn1043 / 组队 / 万宁 / 三井公园组队 / 三井公园组队 Cx1043" autocomplete="off" />
+        <button id="btnSearch">搜索</button>
+        <button id="btnClearInput" class="ghost">清空</button>
+      </div>
+      <div class="hint-chips" id="hintChips"></div>
+      <div class="legend" style="margin-top:10px;">
+        规则（按优先级）：含 <kbd>三井</kbd>+<kbd>cn1043</kbd> → 已组队；含 <kbd>三井</kbd>+<kbd>Cx1043</kbd>（或含错码关键词）→ 活动名对码错；
+        仅含 <kbd>三井</kbd> → 活动词列表；<kbd>cn1043</kbd>（默认）→ 可加入；输入 <kbd>组队</kbd> → 通用词列表；
+        <kbd>万宁</kbd> → 商户页；其它 → 未找到。
+      </div>
+    </section>
+
+    <!-- 图例 -->
+    <section class="card">
+      <h2>说明</h2>
+      <div class="legend">
+        · <strong>真人流程</strong>：在手机上点搜索框 → 进搜索页 → 点历史/热门/搜活动/搜商户 → 到不同结果页。结果页点 &lt; 返回。<br>
+        · <strong>看不清哪里能点</strong>：按手机下方「显示可点区域」开关，红色虚线框就是可点热区。<br>
+        · <strong>手动输入</strong>：可在下方输入任意文本，按「搜索」走模糊匹配路由。<br>
+        · <strong>快捷场景</strong>：不想一步步点时，可一键加载整条路径，再用 <kbd>前进</kbd> / <kbd>返回</kbd> 步进。<br>
+        · 键盘：<kbd>←</kbd>/<kbd>→</kbd> 切步，<kbd>R</kbd> 重置，<kbd>Enter</kbd> 在输入框执行搜索。
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  // =========================================================================
+  // 屏幕定义：文件、标题、热区（热区坐标是"占屏幕宽高百分比"）
+  // =========================================================================
+  // 热区坐标都是"占屏幕宽高百分比"。action 支持：
+  //   push:SCREEN_ID  压栈进入指定屏幕
+  //   back            回上一屏
+  //   search:TEXT     模拟一次搜索（会路由到对应结果屏）
+  //   hint:TEXT       仅弹提示，不跳转
+  const BACK_HOTSPOT = { x: 0, y: 4, w: 14, h: 8, action: 'back', label: '返回' };
+
+  const SCREENS = {
+    home: {
+      src: 'assets/00_home.png',
+      title: '入口：新地区页',
+      hotspots: [
+        { x: 4, y: 13, w: 92, h: 6, action: 'push:search_landing', label: '进入搜索' }
+      ]
+    },
+    search_landing: {
+      src: 'assets/01_search_landing.png',
+      title: '搜索页（空白）·历史与热门榜单',
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 4, y: 11, w: 74, h: 6, action: 'show_paste', label: '搜索框（轻触弹出粘贴）' },
+        { x: 78, y: 11, w: 18, h: 6, action: 'hint:搜索栏为空，先粘贴或点下方历史/热门', label: '搜索按钮' },
+        { x: 20, y: 17, w: 14, h: 4, action: 'search:三井公园组队', label: '搜活动' },
+        { x: 36, y: 17, w: 14, h: 4, action: 'search:万宁', label: '搜商户' },
+        { x: 3, y: 24, w: 25, h: 4, action: 'search:打卡足迹码', label: '历史：打卡足迹码' },
+        { x: 29, y: 24, w: 11, h: 4, action: 'search:沙沙', label: '历史：沙沙' },
+        { x: 41, y: 24, w: 15, h: 4, action: 'search:麦当劳', label: '历史：麦当劳' },
+        { x: 57, y: 24, w: 10, h: 4, action: 'search:711', label: '历史：711' },
+        { x: 89, y: 22, w: 8, h: 4, action: 'hint:已清空历史搜索', label: '清空历史' },
+        // 热门榜单全部是"日本·大丸百货消费返现"（消费返现活动，非组队）→ 跳活动/商户详情页
+        { x: 4, y: 33, w: 92, h: 6, action: 'hot:1', label: '热门榜单 1' },
+        { x: 4, y: 39, w: 92, h: 6, action: 'hot:2', label: '热门榜单 2' },
+        { x: 4, y: 45, w: 92, h: 6, action: 'hot:3', label: '热门榜单 3' },
+        { x: 4, y: 51, w: 92, h: 6, action: 'hot:4', label: '热门榜单 4' },
+        { x: 4, y: 57, w: 92, h: 6, action: 'hot:5', label: '热门榜单 5' },
+        { x: 4, y: 63, w: 92, h: 6, action: 'hot:6', label: '热门榜单 6' },
+        { x: 4, y: 69, w: 92, h: 6, action: 'hot:7', label: '热门榜单 7' }
+      ]
+    },
+    search_cn1043_joinable: {
+      src: 'assets/02_cn1043_joinable.png',
+      title: '输入 cn1043 → 直达活动，可加入',
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 52, y: 70, w: 36, h: 6, action: 'push:team_success', label: '加入队伍' },
+        { x: 12, y: 70, w: 36, h: 6, action: 'push:activity_detail_clean', label: '查看活动' }
+      ]
+    },
+    team_success: {
+      // 底图用不带 toast 的干净活动门店页；"成功加入队伍"的 toast 由 JS 作为 DOM overlay 动画
+      src: 'assets/03b_team_page_clean.png',
+      title: '组队页：成功加入',
+      autoToast: { text: '成功加入队伍', icon: 'check', holdMs: 1200, fadeMs: 340 },
+      autoPush: { to: 'activity_detail', delay: 1700 },
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 4, y: 82, w: 92, h: 6, action: 'push:invite_sheet', label: '邀请好友组队' }
+      ]
+    },
+    // 活动门店页（已加入）：toast 淡出后停留的页面，就是干净底图本身
+    activity_detail: {
+      src: 'assets/03b_team_page_clean.png',
+      title: '活动门店页（已加入队伍）',
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 4, y: 82, w: 92, h: 6, action: 'push:invite_sheet', label: '邀请好友组队' }
+      ]
+    },
+    // 活动门店页（从"满员"过来看详情）：底部"邀请好友组队"按钮换成"去找能加入的队伍"
+    activity_detail_clean: {
+      src: 'assets/03b_team_page_clean.png',
+      title: '活动门店页（队伍满员 · 仅查看）',
+      overlays: [
+        // 盖掉原"邀请好友组队"橙色按钮 + 下方"预计8天后可领返现"
+        { x: 4, y: 80, w: 92, h: 9, bg: '#ffffff' },
+        // 自绘一条"换一只能加入的队伍"按钮
+        { x: 8, y: 81, w: 84, h: 7, bg: '#ffffff', border: '1.5px solid #ff7849', text: '换一只能加入的队伍', color: '#ff7849', fontSize: 16, fontWeight: 600, align: 'center', borderRadius: 28 }
+      ],
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 8, y: 81, w: 84, h: 7, action: 'push:search_landing', label: '换一只队伍 → 回搜索页' }
+      ]
+    },
+    // 邀请好友组队 · 底部分享面板
+    invite_sheet: {
+      src: 'assets/03b_team_page_clean.png',
+      title: '邀请好友组队 · 分享',
+      overlays: [
+        // 半透明遮罩
+        { x: 0, y: 0, w: 100, h: 60, bg: 'rgba(0,0,0,0.45)' },
+        // 底部 sheet
+        { x: 0, y: 60, w: 100, h: 40, bg: '#f5f5f7', borderRadius: '16px 16px 0 0' },
+        // 标题
+        { x: 0, y: 62, w: 100, h: 4, text: '分享到', color: '#888', fontSize: 12, align: 'center' },
+        // 三个分享选项
+        { x: 8, y: 68, w: 26, h: 14, bg: '#ffffff', borderRadius: 12, html: '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;gap:6px"><div style="width:36px;height:36px;border-radius:50%;background:#07c160;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;font-weight:700">微</div><div style="font-size:12px;color:#333">发给朋友</div></div>' },
+        { x: 37, y: 68, w: 26, h: 14, bg: '#ffffff', borderRadius: 12, html: '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;gap:6px"><div style="width:36px;height:36px;border-radius:50%;background:#07c160;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;font-weight:700">圈</div><div style="font-size:12px;color:#333">分享到朋友圈</div></div>' },
+        { x: 66, y: 68, w: 26, h: 14, bg: '#ffffff', borderRadius: 12, html: '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;gap:6px"><div style="width:36px;height:36px;border-radius:50%;background:#ffb13a;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:700">🔗</div><div style="font-size:12px;color:#333">复制链接</div></div>' },
+        // 取消按钮
+        { x: 8, y: 88, w: 84, h: 7, bg: '#ffffff', borderRadius: 12, text: '取消', color: '#333', fontSize: 15, fontWeight: 500, align: 'center' }
+      ],
+      hotspots: [
+        { x: 0, y: 0, w: 100, h: 60, action: 'back', label: '点遮罩关闭' },
+        { x: 8, y: 68, w: 26, h: 14, action: 'hint:已调起「发给朋友」面板（demo 示意）', label: '发给朋友' },
+        { x: 37, y: 68, w: 26, h: 14, action: 'hint:已分享到朋友圈（demo 示意）', label: '分享到朋友圈' },
+        { x: 66, y: 68, w: 26, h: 14, action: 'hint:邀请链接已复制（demo 示意）', label: '复制链接' },
+        { x: 8, y: 88, w: 84, h: 7, action: 'back', label: '取消' }
+      ]
+    },
+    modal_already_joined: {
+      src: 'assets/04_modal_already_joined.png',
+      title: '活动名+正确码 → 弹层 "已在队伍中"',
+      hotspots: [
+        { x: 87, y: 22, w: 10, h: 5, action: 'back', label: '关闭弹层' },
+        { x: 16, y: 66, w: 30, h: 6, action: 'back', label: '取消' },
+        { x: 52, y: 66, w: 36, h: 6, action: 'push:activity_detail', label: '加入队伍（已在队中 → 去活动页）' }
+      ]
+    },
+    search_not_found: {
+      src: 'assets/05_search_not_found.png',
+      title: '输入的码不存在 → 未找到队伍',
+      // 搜索框槽位：这屏的 cn1043 文字可被 pushScreen 的第二参数动态覆盖成真实搜索词
+      searchBoxSlot: { x: 11, y: 11.3, w: 56, h: 4.4, bg: '#ffffff', color: '#111', fontSize: 16, fontWeight: 400, paddingLeft: 2 },
+      hotspots: [BACK_HOTSPOT]
+    },
+    modal_wrong_code: {
+      src: 'assets/06_modal_wrong_code.png',
+      title: '活动名+错误码 → 弹层二次确认',
+      hotspots: [
+        { x: 87, y: 22, w: 10, h: 5, action: 'back', label: '关闭弹层' },
+        { x: 16, y: 63, w: 30, h: 6, action: 'back', label: '取消' },
+        { x: 52, y: 63, w: 36, h: 6, action: 'push:modal_wrong_code_toast', label: '加入队伍' }
+      ]
+    },
+    modal_wrong_code_toast: {
+      src: 'assets/07_modal_wrong_code_toast.png',
+      title: '提交后 → 未找到队伍（toast 1.5s 后自动消失）',
+      // toast 放完自动退回弹层，用户可以继续改码
+      autoBack: { delay: 1600 },
+      hotspots: [
+        { x: 87, y: 22, w: 10, h: 5, action: 'back', label: '关闭弹层' }
+      ]
+    },
+    modal_empty: {
+      src: 'assets/08_modal_empty.png',
+      title: '弹层：请输入组队返现码',
+      hotspots: [
+        { x: 87, y: 22, w: 10, h: 5, action: 'back', label: '关闭弹层' },
+        { x: 16, y: 63, w: 30, h: 6, action: 'back', label: '取消' },
+        { x: 52, y: 63, w: 36, h: 6, action: 'push:team_success', label: '加入队伍（假装已填 CN1043）' }
+      ]
+    },
+    activity_list: {
+      src: 'assets/09_activity_list.png',
+      title: '活动列表（搜"组队"通用词）',
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 78, y: 36, w: 20, h: 4, action: 'push:modal_empty', label: '活动1-输入组队码' },
+        { x: 4, y: 33, w: 74, h: 11, action: 'push:team_success', label: '活动1卡片' },
+        { x: 78, y: 52, w: 20, h: 4, action: 'push:modal_empty', label: '活动2-输入组队码' },
+        { x: 4, y: 49, w: 74, h: 11, action: 'push:team_success', label: '活动2卡片' },
+        { x: 78, y: 68, w: 20, h: 4, action: 'push:modal_empty', label: '活动3-输入组队码' },
+        { x: 4, y: 65, w: 74, h: 11, action: 'push:team_success', label: '活动3卡片' }
+      ]
+    },
+    // 基于 activity_list 复用：白底覆盖下面两张卡，并改写搜索框/标题文案
+    activity_list_sanjing: {
+      src: 'assets/09_activity_list.png',
+      title: '搜"三井公园组队" → 只命中该活动',
+      overlays: [
+        // 1) 覆盖 items 2 & 3（白底）
+        { x: 0, y: 37.5, w: 100, h: 62.5, bg: '#ffffff' },
+        // 2) 覆盖搜索框里的占位/"组队" → 写 "三井公园组队"
+        { x: 11, y: 11.3, w: 56, h: 4.4, bg: '#ffffff', text: '三井公园组队', color: '#111', fontSize: 16, fontWeight: 400, paddingLeft: 2 },
+        // 3) 覆盖 "以下是包含 组队 的活动" 这一行
+        { x: 2.2, y: 22.5, w: 80, h: 3.5, bg: '#ffffff', html: '以下是包含 <span style="color:#e54b30;font-weight:600">三井公园组队</span> 的活动', color: '#333', fontSize: 13, paddingLeft: 4 }
+      ],
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 78, y: 36, w: 20, h: 4, action: 'push:modal_empty', label: '输入组队码' },
+        { x: 4, y: 33, w: 74, h: 11, action: 'push:team_success', label: '日本·三井公园组队返现' }
+      ]
+    },
+    cn1043_full: {
+      src: 'assets/10_cn1043_full.png',
+      title: '输入 cn1043 → 队伍已满员',
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 12, y: 70, w: 36, h: 6, action: 'back', label: '我知道了' },
+        { x: 52, y: 70, w: 36, h: 6, action: 'push:activity_detail_clean', label: '查看活动' }
+      ]
+    },
+    merchant_page: {
+      src: 'assets/11_merchant_page.png',
+      title: '商户页（香港万宁）',
+      hotspots: [
+        BACK_HOTSPOT,
+        { x: 52, y: 60, w: 36, h: 5, action: 'hint:兑券流程不在本 demo', label: '去使用' }
+      ]
+    }
+  };
+
+  // =========================================================================
+  // 场景：每条 = 一串屏幕序列
+  // =========================================================================
+  const SCENARIOS = [
+    {
+      id: 'enter',
+      title: '① 点搜索框进入',
+      desc: '从首页进入搜索落地页',
+      input: '',
+      steps: ['home', 'search_landing']
+    },
+    {
+      id: 'cn1043_ok',
+      title: '② 输入正确组队码 → 加入新队伍',
+      desc: '搜索 → 加入 → toast 淡出 → 活动页',
+      input: 'cn1043',
+      steps: ['search_landing', 'search_cn1043_joinable', 'team_success', 'activity_detail']
+    },
+    {
+      id: 'cn1043_full',
+      title: '③ 输入正确组队码 → 队伍已满员',
+      desc: '满员 →「查看活动」进活动页',
+      input: 'cn1043',
+      steps: ['search_landing', 'cn1043_full', 'activity_detail_clean']
+    },
+    {
+      id: 'code_not_found',
+      title: '④ 输入不存在的活动码 → 未找到',
+      desc: 'toast: 未找到队伍',
+      input: 'cn9999',
+      steps: ['search_landing', 'search_not_found']
+    },
+    {
+      id: 'text_wrong_code',
+      title: '⑤ 活动名 + 错误码 → 二次确认失败',
+      desc: '弹层确认 → toast 未找到',
+      input: '三井公园组队 Cx1043',
+      steps: ['search_landing', 'modal_wrong_code', 'modal_wrong_code_toast']
+    },
+    {
+      id: 'text_already_joined',
+      title: '⑥ 活动名 + 正确码 → 已在队伍中',
+      desc: '已在队 →「加入队伍」直接进活动页',
+      input: '三井公园组队 CN1043',
+      steps: ['search_landing', 'modal_already_joined', 'activity_detail']
+    },
+    {
+      id: 'activity_word',
+      title: '⑦ 只搜活动名（如"三井公园组队"）',
+      desc: '只命中三井公园一条',
+      input: '三井公园组队',
+      steps: ['search_landing', 'activity_list_sanjing']
+    },
+    {
+      id: 'generic_word',
+      title: '⑧ 只搜通用词（如"组队"）',
+      desc: '展示所有命中关键词的活动',
+      input: '组队',
+      steps: ['search_landing', 'activity_list']
+    },
+    {
+      id: 'merchant',
+      title: '⑨ 搜商户词（如"万宁"）',
+      desc: '直达商户页',
+      input: '万宁',
+      steps: ['search_landing', 'merchant_page']
+    }
+  ];
+
+  // =========================================================================
+  // 状态
+  // =========================================================================
+  const state = {
+    currentScenarioId: null,
+    currentSteps: ['home'],
+    stepIdx: 0,
+    searchBoxText: null,
+  };
+
+  // =========================================================================
+  // DOM
+  // =========================================================================
+  const $screenImg = document.getElementById('screenImg');
+  const $hotspots = document.getElementById('hotspots');
+  const $overlays = document.getElementById('overlays');
+  const $stepTitle = document.getElementById('stepTitle');
+  const $stepIndicator = document.getElementById('stepIndicator');
+  const $flowStrip = document.getElementById('flowStrip');
+  const $currentScenarioTag = document.getElementById('currentScenarioTag');
+  const $scenarios = document.getElementById('scenarios');
+  const $searchInput = document.getElementById('searchInput');
+  const $btnSearch = document.getElementById('btnSearch');
+  const $btnClearInput = document.getElementById('btnClearInput');
+  const $hintChips = document.getElementById('hintChips');
+  const $statusLine = document.getElementById('statusLine');
+  const $btnPrev = document.getElementById('btnPrev');
+  const $btnNext = document.getElementById('btnNext');
+  const $btnReset = document.getElementById('btnReset');
+  const $btnToggleHS = document.getElementById('btnToggleHS');
+  const $screen = document.getElementById('screen');
+
+  // =========================================================================
+  // 渲染
+  // =========================================================================
+  function renderScreen(animate = true, { skipAutoPush = false } = {}) {
+    const screenId = state.currentSteps[state.stepIdx];
+    const scr = SCREENS[screenId];
+    if (!scr) return;
+
+    dismissPaste();
+    cancelAutoPush();
+    cancelAutoBack();
+    cancelAutoToast();
+
+    if (animate) {
+      $screenImg.classList.add('fade');
+      setTimeout(() => {
+        const afterLoad = () => {
+          $screenImg.classList.remove('fade');
+          renderOverlays(scr);
+          renderHotspots(scr);
+          scheduleAutoToast(scr);
+          if (!skipAutoPush) {
+            scheduleAutoPush(scr, screenId);
+            scheduleAutoBack(scr, screenId);
+          }
+        };
+        $screenImg.onload = afterLoad;
+        $screenImg.src = scr.src;
+        // 图已被缓存时 onload 不会触发，手动兜底
+        if ($screenImg.complete && $screenImg.naturalWidth > 0) {
+          $screenImg.onload = null;
+          afterLoad();
+        }
+      }, 180);
+    } else {
+      $screenImg.src = scr.src;
+      renderOverlays(scr);
+      renderHotspots(scr);
+      scheduleAutoToast(scr);
+      if (!skipAutoPush) {
+        scheduleAutoPush(scr, screenId);
+        scheduleAutoBack(scr, screenId);
+      }
+    }
+
+    $stepTitle.textContent = scr.title;
+    renderStepDots();
+    renderFlowStrip();
+    updateNavButtons();
+  }
+
+  // autoPush：屏幕加载后 N 毫秒自动进入下一屏（用于"toast 淡出后进入活动页"这种自动流转）
+  // 用户主动返回（back/stepPrev）时会 skipAutoPush，不会再触发
+  let autoPushTimer = null;
+  function cancelAutoPush() {
+    if (autoPushTimer) { clearTimeout(autoPushTimer); autoPushTimer = null; }
+  }
+  function scheduleAutoPush(scr, screenId) {
+    if (!scr.autoPush) return;
+    const { to, delay } = scr.autoPush;
+    const idxAtSchedule = state.stepIdx;
+    autoPushTimer = setTimeout(() => {
+      autoPushTimer = null;
+      if (state.stepIdx === idxAtSchedule && state.currentSteps[state.stepIdx] === screenId) {
+        pushScreen(to);
+        setStatus('成功加入队伍 · 进入活动页', 'ok');
+      }
+    }, delay);
+  }
+
+  // autoBack：到期自动 step 回上一屏（toast 闪一下就消失的场景）
+  let autoBackTimer = null;
+  function cancelAutoBack() {
+    if (autoBackTimer) { clearTimeout(autoBackTimer); autoBackTimer = null; }
+  }
+  function scheduleAutoBack(scr, screenId) {
+    if (!scr.autoBack) return;
+    const { delay } = scr.autoBack;
+    const idxAtSchedule = state.stepIdx;
+    autoBackTimer = setTimeout(() => {
+      autoBackTimer = null;
+      if (state.stepIdx !== idxAtSchedule) return;
+      if (state.currentSteps[state.stepIdx] !== screenId) return;
+      if (state.stepIdx <= 0) return;
+      state.stepIdx -= 1;
+      renderScreen(true, { skipAutoPush: true });
+    }, delay);
+  }
+
+  // autoToast：屏幕上叠一个黑色圆角勾对 toast，自动淡入→驻留→淡出
+  let autoToastTimer = null;
+  let autoToastEl = null;
+  function cancelAutoToast() {
+    if (autoToastTimer) { clearTimeout(autoToastTimer); autoToastTimer = null; }
+    if (autoToastEl && autoToastEl.parentNode) autoToastEl.parentNode.removeChild(autoToastEl);
+    autoToastEl = null;
+  }
+  function scheduleAutoToast(scr) {
+    if (!scr.autoToast) return;
+    const { text, icon = 'check', holdMs = 1200, fadeMs = 340 } = scr.autoToast;
+    const el = document.createElement('div');
+    el.className = 'auto-toast';
+    el.innerHTML = `<span class="auto-toast-icon ${icon}"></span>${text}`;
+    $overlays.appendChild(el);
+    autoToastEl = el;
+    autoToastTimer = setTimeout(() => {
+      autoToastTimer = null;
+      if (!autoToastEl) return;
+      autoToastEl.classList.add('fade-out');
+      const fading = autoToastEl;
+      setTimeout(() => {
+        if (fading && fading.parentNode) fading.parentNode.removeChild(fading);
+        if (autoToastEl === fading) autoToastEl = null;
+      }, fadeMs);
+    }, holdMs);
+  }
+
+  function renderOverlays(scr) {
+    $overlays.innerHTML = '';
+    const list = [...(scr.overlays || [])];
+    // 动态"搜索框文字"覆盖：当前屏定义了 searchBoxSlot 且 state 里有 searchBoxText 时追加
+    if (scr.searchBoxSlot && state.searchBoxText) {
+      list.push({ ...scr.searchBoxSlot, text: state.searchBoxText });
+    }
+    list.forEach(o => {
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.style.left = o.x + '%';
+      el.style.top = o.y + '%';
+      el.style.width = o.w + '%';
+      el.style.height = o.h + '%';
+      if (o.bg) el.style.background = o.bg;
+      if (o.color) el.style.color = o.color;
+      if (o.fontSize) el.style.fontSize = o.fontSize + 'px';
+      if (o.fontWeight) el.style.fontWeight = o.fontWeight;
+      if (o.align) el.style.justifyContent = o.align === 'center' ? 'center' : (o.align === 'right' ? 'flex-end' : 'flex-start');
+      if (o.paddingLeft != null) el.style.paddingLeft = o.paddingLeft + '%';
+      if (o.borderRadius != null) el.style.borderRadius = typeof o.borderRadius === 'number' ? o.borderRadius + 'px' : o.borderRadius;
+      if (o.boxShadow) el.style.boxShadow = o.boxShadow;
+      if (o.border) el.style.border = o.border;
+      if (o.textAlign) el.style.textAlign = o.textAlign;
+      if (o.display != null) el.style.display = o.display;
+      if (o.flexDirection) el.style.flexDirection = o.flexDirection;
+      if (o.alignItems) el.style.alignItems = o.alignItems;
+      if (o.gap != null) el.style.gap = typeof o.gap === 'number' ? o.gap + 'px' : o.gap;
+      if (o.padding != null) el.style.padding = typeof o.padding === 'number' ? o.padding + 'px' : o.padding;
+      if (o.lineHeight != null) el.style.lineHeight = o.lineHeight;
+      if (o.html) el.innerHTML = o.html;
+      else if (o.text) el.textContent = o.text;
+      $overlays.appendChild(el);
+    });
+  }
+
+  function renderHotspots(scr) {
+    $hotspots.innerHTML = '';
+    (scr.hotspots || []).forEach(h => {
+      const el = document.createElement('div');
+      el.className = 'hotspot';
+      el.style.left = h.x + '%';
+      el.style.top = h.y + '%';
+      el.style.width = h.w + '%';
+      el.style.height = h.h + '%';
+      el.title = h.label || '';
+      el.addEventListener('click', () => {
+        el.classList.remove('ripple');
+        // 强制重绘，让动画可以重新触发
+        void el.offsetWidth;
+        el.classList.add('ripple');
+        handleHotspot(h.action, h.label);
+      });
+      $hotspots.appendChild(el);
+    });
+  }
+
+  function renderStepDots() {
+    $stepIndicator.innerHTML = '';
+    const title = document.createElement('span');
+    title.textContent = SCREENS[state.currentSteps[state.stepIdx]].title + ' · ' + (state.stepIdx + 1) + '/' + state.currentSteps.length;
+    $stepIndicator.appendChild(title);
+    state.currentSteps.forEach((_, i) => {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      if (i === state.stepIdx) dot.classList.add('active');
+      else if (i < state.stepIdx) dot.classList.add('done');
+      $stepIndicator.appendChild(dot);
+    });
+  }
+
+  function renderFlowStrip() {
+    $flowStrip.innerHTML = '';
+    state.currentSteps.forEach((sid, i) => {
+      const s = document.createElement('span');
+      s.className = 'step';
+      if (i === state.stepIdx) s.classList.add('active');
+      else if (i < state.stepIdx) s.classList.add('done');
+      s.textContent = SCREENS[sid].title;
+      $flowStrip.appendChild(s);
+      if (i < state.currentSteps.length - 1) {
+        const arrow = document.createElement('span');
+        arrow.className = 'arrow';
+        arrow.textContent = '→';
+        $flowStrip.appendChild(arrow);
+      }
+    });
+  }
+
+  function renderScenarios() {
+    $scenarios.innerHTML = '';
+    SCENARIOS.forEach(sc => {
+      const btn = document.createElement('button');
+      btn.className = 'scenario';
+      btn.dataset.id = sc.id;
+      if (sc.id === state.currentScenarioId) btn.classList.add('active');
+
+      const left = document.createElement('div');
+      left.innerHTML = `<div class="sc-title">${sc.title}</div><div class="sc-desc">${sc.desc}</div>`;
+
+      const right = document.createElement('div');
+      right.className = 'sc-input' + (sc.input ? '' : ' empty');
+      right.textContent = sc.input || '（无输入）';
+
+      btn.appendChild(left);
+      btn.appendChild(right);
+      btn.addEventListener('click', () => playScenario(sc.id));
+      $scenarios.appendChild(btn);
+    });
+  }
+
+  function renderHintChips() {
+    const hints = ['cn1043', 'cn9999', '三井公园组队', '三井公园组队 Cx1043', '三井公园组队 CN1043', '组队', '万宁'];
+    $hintChips.innerHTML = '';
+    hints.forEach(h => {
+      const b = document.createElement('button');
+      b.textContent = h;
+      b.addEventListener('click', () => {
+        $searchInput.value = h;
+        $searchInput.focus();
+      });
+      $hintChips.appendChild(b);
+    });
+  }
+
+  function updateNavButtons() {
+    $btnPrev.disabled = state.stepIdx <= 0;
+    const hasNext = state.stepIdx < state.currentSteps.length - 1;
+    $btnNext.disabled = !hasNext;
+    $btnNext.classList.toggle('has-next', hasNext);
+  }
+
+  // =========================================================================
+  // 事件
+  // =========================================================================
+  function playScenario(id) {
+    const sc = SCENARIOS.find(s => s.id === id);
+    if (!sc) return;
+
+    state.currentScenarioId = id;
+    state.currentSteps = sc.steps.slice();
+    state.stepIdx = 0;
+    $currentScenarioTag.textContent = sc.title;
+    $searchInput.value = sc.input || '';
+    const hint = sc.steps.length > 1 ? `已加载，共 ${sc.steps.length} 步。按 下一步 ▶ 或 → 键继续。` : '已加载。';
+    setStatus(`${sc.title} · ${hint}`, 'ok');
+    renderScenarios();
+    renderScreen(true);
+  }
+
+  function stepPrev() {
+    if (state.stepIdx > 0) {
+      state.stepIdx--;
+      renderScreen(true, { skipAutoPush: true });
+    }
+  }
+  function stepNext() {
+    if (state.stepIdx < state.currentSteps.length - 1) {
+      state.stepIdx++;
+      renderScreen(true);
+    }
+  }
+  function reset() {
+    state.currentScenarioId = null;
+    state.currentSteps = ['home'];
+    state.stepIdx = 0;
+    $currentScenarioTag.textContent = SCREENS.home.title;
+    $searchInput.value = '';
+    setStatus('已回到首页。点顶部搜索框进入搜索。');
+    renderScenarios();
+    renderScreen(true);
+  }
+
+  // 像浏览器那样：在当前屏幕后 push 一屏，截掉前进历史
+  function pushScreen(screenId, searchBoxText) {
+    if (!SCREENS[screenId]) return;
+    state.currentSteps = state.currentSteps.slice(0, state.stepIdx + 1);
+    state.currentSteps.push(screenId);
+    state.stepIdx = state.currentSteps.length - 1;
+    state.currentScenarioId = null;
+    state.searchBoxText = searchBoxText || null;
+    $currentScenarioTag.textContent = SCREENS[screenId].title;
+    renderScenarios();
+    renderScreen(true);
+  }
+
+  // 根据输入文本决定落地屏（供手动输入 + 历史/搜活动 chip 复用）
+  function routeFor(input) {
+    const s = (input || '').trim();
+    if (!s) return { target: 'search_not_found', tag: 'warn', note: '输入为空' };
+    const lower = s.toLowerCase();
+    const hasSanjing = s.includes('三井');
+    const hasGroup = s.includes('组队');
+    const hasCN1043 = lower.includes('cn1043');
+    const hasCN9999 = lower.includes('cn9999');
+    const hasWrongCode = /cx\d/i.test(s) || /cx1043/i.test(s);
+    const hasMannings = s.includes('万宁');
+    const isMerchantWord = hasMannings || s.includes('麦当劳') || s.includes('沙沙') || s.includes('711');
+
+    if (isMerchantWord) return { target: 'merchant_page', tag: 'ok', note: '商户词 → 商户页' };
+    if (hasSanjing && hasCN1043 && !hasWrongCode) return { target: 'modal_already_joined', tag: 'warn', note: '活动名+正确码 → 已在队伍中' };
+    if (hasSanjing && hasWrongCode) return { target: 'modal_wrong_code_toast', tag: 'err', note: '活动名+错误码 → 未找到队伍' };
+    if (hasSanjing) return { target: 'activity_list_sanjing', tag: 'ok', note: '活动词"三井公园组队" → 只命中该活动' };
+    if (hasCN9999) return { target: 'search_not_found', tag: 'err', note: '不存在的码 → 未找到' };
+    if (hasCN1043) return { target: 'search_cn1043_joinable', tag: 'ok', note: '正确码 → 可加入' };
+    if (hasGroup) return { target: 'activity_list', tag: 'ok', note: '通用词"组队" → 活动列表' };
+    return { target: 'search_not_found', tag: 'warn', note: '未命中规则 → 未找到' };
+  }
+
+  function handleHotspot(action, label) {
+    if (!action) return;
+
+    if (action === 'back') {
+      if (state.stepIdx > 0) {
+        state.stepIdx--;
+        renderScreen(true, { skipAutoPush: true });
+        setStatus('← 返回 ' + SCREENS[state.currentSteps[state.stepIdx]].title);
+      } else {
+        setStatus('已经在最上一屏。', 'warn');
+      }
+      return;
+    }
+
+    if (action.startsWith('push:')) {
+      const target = action.slice(5);
+      pushScreen(target);
+      setStatus(`${label || '点击'} → ${SCREENS[target].title}`, 'ok');
+      return;
+    }
+
+    if (action.startsWith('search:')) {
+      const text = action.slice(7);
+      $searchInput.value = text;
+      const r = routeFor(text);
+      pushScreen(r.target, text);
+      setStatus(`搜索 "${text}" · ${r.note}`, r.tag);
+      return;
+    }
+
+    if (action.startsWith('hot:')) {
+      // 热门榜单全部是"日本·大丸百货消费返现"（消费返现活动，非组队）
+      // demo 内无该活动专属详情页，统一进入"商户详情页"作为占位
+      const rank = action.slice(4);
+      pushScreen('merchant_page');
+      setStatus(`热门榜单 ${rank}「日本·大丸百货消费返现」· 消费返现活动，进入活动/商户详情（demo 内用商户页占位）`, 'ok');
+      return;
+    }
+
+    if (action.startsWith('hint:')) {
+      setStatus(action.slice(5), 'warn');
+      return;
+    }
+
+    if (action === 'show_paste') {
+      showPasteBubble();
+      return;
+    }
+  }
+
+  // iOS 风格"粘贴"气泡：在搜索框上方弹出
+  function showPasteBubble() {
+    dismissPaste();
+    const bubble = document.createElement('div');
+    bubble.className = 'paste-bubble appear';
+    bubble.textContent = '粘贴';
+    // 搜索框中心约在 x=41%、y=14%；气泡贴在搜索框顶部
+    bubble.style.left = '41%';
+    bubble.style.top = '11%';
+    bubble.id = 'pasteBubble';
+    bubble.addEventListener('click', e => {
+      e.stopPropagation();
+      dismissPaste();
+      $searchInput.value = 'cn1043';
+      setStatus('已粘贴 "cn1043" · 正在跳转…', 'ok');
+      const r = routeFor('cn1043');
+      setTimeout(() => {
+        pushScreen(r.target);
+        setStatus(`粘贴并搜索 "cn1043" · ${r.note}`, r.tag);
+      }, 260);
+    });
+    $overlays.appendChild(bubble);
+    setStatus('轻触"粘贴"，把剪贴板里的组队码 cn1043 填进搜索框。', 'ok');
+
+    // 点其他地方自动关掉
+    setTimeout(() => {
+      document.addEventListener('click', pasteOutsideHandler, { once: true, capture: true });
+    }, 0);
+  }
+
+  function pasteOutsideHandler(e) {
+    if (!e.target.closest || !e.target.closest('#pasteBubble')) {
+      dismissPaste();
+    }
+  }
+
+  function dismissPaste() {
+    const b = document.getElementById('pasteBubble');
+    if (b) b.remove();
+  }
+
+  function doSearch(rawInput) {
+    const input = (rawInput || '').trim();
+    if (!input) {
+      setStatus('请输入搜索词。', 'warn');
+      return;
+    }
+    const r = routeFor(input);
+    // 从搜索落地页 push 结果屏
+    const currentScreen = state.currentSteps[state.stepIdx];
+    if (currentScreen !== 'search_landing') {
+      state.currentSteps = ['home', 'search_landing'];
+      state.stepIdx = 1;
+    }
+    pushScreen(r.target, input);
+    setStatus(`输入 "${input}" · ${r.note}`, r.tag);
+  }
+
+  function setStatus(msg, cls = '') {
+    $statusLine.textContent = msg;
+    $statusLine.className = 'status-line' + (cls ? ' ' + cls : '');
+  }
+
+  // =========================================================================
+  // 绑定
+  // =========================================================================
+  $btnPrev.addEventListener('click', stepPrev);
+  $btnNext.addEventListener('click', stepNext);
+  $btnReset.addEventListener('click', reset);
+  $btnToggleHS.addEventListener('click', () => {
+    const on = $screen.classList.toggle('show-hotspots');
+    $btnToggleHS.textContent = on ? '隐藏可点区域' : '显示可点区域';
+  });
+  $btnSearch.addEventListener('click', () => doSearch($searchInput.value));
+  $btnClearInput.addEventListener('click', () => { $searchInput.value = ''; $searchInput.focus(); });
+  $searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') doSearch($searchInput.value);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.target === $searchInput) return;
+    if (e.key === 'ArrowLeft') stepPrev();
+    else if (e.key === 'ArrowRight') stepNext();
+    else if (e.key === 'r' || e.key === 'R') reset();
+  });
+
+  // 初始化
+  renderScenarios();
+  renderHintChips();
+  $currentScenarioTag.textContent = SCREENS.home.title;
+  renderScreen(false);
+  setStatus('点顶部搜索框进入搜索。不熟的话按下方「显示可点区域」。');
+</script>
+</body>
+</html>
